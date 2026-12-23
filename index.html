@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bank Transaction Categorization</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --navy: #172b4d;
+      --blue: #1769aa;
+      --blue-dark: #0e548f;
+      --text: #263445;
+      --muted: #64748b;
+      --line: #d7dee8;
+      --surface: #fff;
+      --canvas: #f2f5f9;
+      --green: #e6f4ea;
+      --green-border: #8bc69a;
+      --red: #fdeaea;
+      --red-border: #e5a1a1;
+      --yellow: #fff5d8;
+      --yellow-border: #e6c45c;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--text);
+      font: 14px/1.45 "Segoe UI", Arial, sans-serif;
+    }
+    button, input { font: inherit; }
+    .topbar {
+      min-height: 64px;
+      padding: 12px 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      color: white;
+      background: var(--navy);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border-radius: 8px;
+      background: #2a4771;
+      font-weight: 700;
+    }
+    .brand h1 { margin: 0; font-size: 17px; font-weight: 650; }
+    .brand p { margin: 2px 0 0; color: #c4cfdf; font-size: 12px; }
+    .header-note { color: #c4cfdf; font-size: 12px; }
+    main { width: min(1500px, 100%); margin: 0 auto; padding: 24px; }
+    .card {
+      margin-bottom: 20px;
+      padding: 20px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      box-shadow: 0 2px 5px rgba(25, 45, 70, .035);
+    }
+    .section-heading {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .section-heading h2 { margin: 0; font-size: 16px; }
+    .section-heading p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .file-box {
+      min-width: 0;
+      padding: 15px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #fbfcfe;
+    }
+    .file-box label { display: block; margin-bottom: 8px; font-weight: 650; }
+    .file-box input { width: 100%; color: var(--muted); font-size: 12px; }
+    .file-name {
+      min-height: 18px;
+      margin-top: 8px;
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 12px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .upload-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .hint { color: var(--muted); font-size: 12px; }
+    .button {
+      min-height: 36px;
+      padding: 8px 14px;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      background: var(--blue);
+      color: #fff;
+      cursor: pointer;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .button:hover:not(:disabled) { background: var(--blue-dark); }
+    .button:disabled { opacity: .56; cursor: not-allowed; }
+    .button.secondary {
+      border-color: var(--line);
+      color: var(--text);
+      background: #fff;
+    }
+    .button.secondary:hover:not(:disabled) { background: #f5f7fa; }
+    .button.small { min-height: 29px; padding: 5px 9px; font-size: 12px; }
+    .workspace { padding: 0; overflow: hidden; }
+    .tabbar {
+      display: flex;
+      align-items: end;
+      gap: 3px;
+      padding: 12px 16px 0;
+      border-bottom: 1px solid var(--line);
+      background: #edf1f6;
+    }
+    .tab {
+      position: relative;
+      min-width: 170px;
+      padding: 11px 17px 10px;
+      border: 1px solid transparent;
+      border-bottom: 0;
+      border-radius: 7px 7px 0 0;
+      background: transparent;
+      color: #58677b;
+      cursor: pointer;
+      text-align: left;
+      font-weight: 600;
+    }
+    .tab.active {
+      border-color: var(--line);
+      background: white;
+      color: var(--navy);
+    }
+    .tab.active::after {
+      position: absolute;
+      right: 0;
+      bottom: -1px;
+      left: 0;
+      height: 2px;
+      background: white;
+      content: "";
+    }
+    .panel { padding: 18px; }
+    .panel[hidden] { display: none; }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .toolbar-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .search {
+      width: min(320px, 65vw);
+      height: 36px;
+      padding: 7px 10px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: #fff;
+      color: var(--text);
+      outline: none;
+    }
+    .search:focus, input:focus-visible, button:focus-visible {
+      outline: 2px solid #78aee0;
+      outline-offset: 1px;
+    }
+    .select-all { display: flex; align-items: center; gap: 7px; color: var(--text); font-size: 13px; }
+    .table-shell {
+      position: relative;
+      max-height: 62vh;
+      min-height: 180px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: white;
+    }
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    th, td {
+      max-width: 420px;
+      padding: 9px 11px;
+      overflow: hidden;
+      border-right: 1px solid #e6ebf1;
+      border-bottom: 1px solid #e6ebf1;
+      text-align: left;
+      text-overflow: ellipsis;
+      vertical-align: middle;
+    }
+    th {
+      position: sticky;
+      z-index: 1;
+      top: 0;
+      background: #f3f6fa;
+      color: #43536a;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .025em;
+    }
+    tbody tr:last-child td { border-bottom: 0; }
+    tr.status-matched td, tr.status-verified td { background: var(--green); }
+    tr.status-unmatched td { background: var(--red); }
+    tr.status-review td { background: var(--yellow); }
+    tr.status-matched td:first-child, tr.status-verified td:first-child { box-shadow: inset 3px 0 var(--green-border); }
+    tr.status-unmatched td:first-child { box-shadow: inset 3px 0 var(--red-border); }
+    tr.status-review td:first-child { box-shadow: inset 3px 0 var(--yellow-border); }
+    .status-cell { min-width: 140px; }
+    .badge {
+      display: inline-block;
+      padding: 3px 7px;
+      border-radius: 11px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .badge.matched { background: #cfead5; color: #1d6530; }
+    .badge.unmatched { background: #f6d1d1; color: #8a2929; }
+    .badge.review { background: #f6e5a9; color: #735600; }
+    .badge.pending { background: #e8edf3; color: #5b6878; }
+    .empty-state {
+      display: grid;
+      min-height: 178px;
+      place-items: center;
+      padding: 25px;
+      color: var(--muted);
+      text-align: center;
+    }
+    .empty-state[hidden] { display: none; }
+    .empty-state strong { display: block; margin-bottom: 5px; color: #405168; }
+    .message { margin: 12px 0 0; color: var(--muted); font-size: 12px; }
+    .message.error { color: #a12a2a; }
+    .progress-wrap { display: none; min-width: 190px; color: var(--muted); font-size: 11px; }
+    .progress-wrap.visible { display: block; }
+    .progress-track { height: 5px; margin-top: 5px; overflow: hidden; border-radius: 5px; background: #e4e9ef; }
+    .progress-fill { width: 0; height: 100%; background: var(--blue); transition: width .12s linear; }
+    .summary { color: #34445a; font-size: 12px; font-weight: 600; }
+    .currency, .date-cell { font-variant-numeric: tabular-nums; }
+    .row-select { width: 30px; text-align: center; }
+    .row-select input { margin: 0; }
+    @media (max-width: 720px) {
+      main { padding: 14px; }
+      .topbar { padding: 12px 16px; }
+      .header-note { display: none; }
+      .upload-grid { grid-template-columns: 1fr; }
+      .card { padding: 15px; }
+      .workspace { padding: 0; }
+      .tab { min-width: 0; flex: 1; padding-right: 10px; padding-left: 10px; font-size: 12px; }
+      .panel { padding: 12px; }
+      .upload-footer { align-items: flex-start; flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">$</div>
+      <div>
+        <h1>Bank Transaction Categorization</h1>
+        <p>Match transactions against your categorized history</p>
+      </div>
+    </div>
+    <div class="header-note">Your work stays in this browser</div>
+  </header>
+
+  <main>
+    <section class="card" aria-labelledby="upload-title">
+      <div class="section-heading">
+        <div>
+          <h2 id="upload-title">Upload transaction workbooks</h2>
+          <p>Choose both Excel files. The original review workbook is retained for export.</p>
+        </div>
+      </div>
+      <div class="upload-grid">
+        <div class="file-box">
+          <label for="review-file">For Review</label>
+          <input id="review-file" type="file" accept=".xlsx,.xls">
+          <div class="file-name" id="review-file-name">No file selected</div>
+        </div>
+        <div class="file-box">
+          <label for="history-file">Categorized History</label>
+          <input id="history-file" type="file" accept=".xlsx,.xls">
+          <div class="file-name" id="history-file-name">No file selected</div>
+        </div>
+      </div>
+      <div class="upload-footer">
+        <span class="hint">Required headers are identified by name; column order can vary.</span>
+        <button class="button" id="upload-button" type="button">Upload &amp; Process</button>
+      </div>
+      <p class="message" id="upload-message" role="status"></p>
+    </section>
+
+    <section class="card workspace" aria-label="Transaction workbooks">
+      <nav class="tabbar" role="tablist" aria-label="Workbook tabs">
+        <button class="tab active" id="review-tab" role="tab" aria-selected="true" aria-controls="review-panel" type="button">For Review <span id="review-count"></span></button>
+        <button class="tab" id="categorized-tab" role="tab" aria-selected="false" aria-controls="categorized-panel" type="button">Categorized <span id="categorized-count"></span></button>
+        <button class="tab" id="history-tab" role="tab" aria-selected="false" aria-controls="history-panel" type="button">Categorized History <span id="history-count"></span></button>
+      </nav>
+      <section class="panel" id="review-panel" role="tabpanel" aria-labelledby="review-tab">
+        <div id="review-empty" class="empty-state">
+          <div><strong>Upload both workbooks to get started</strong>Your transactions will appear here after processing.</div>
+        </div>
+        <div id="review-content" hidden>
+          <div class="toolbar">
+            <span class="hint" id="review-sheet-label"></span>
+            <input id="original-search" class="search" type="search" placeholder="Search original transactions..." aria-label="Search original transactions">
+          </div>
+          <div class="table-shell" id="original-table-shell"></div>
+        </div>
+      </section>
+      <section class="panel" id="categorized-panel" role="tabpanel" aria-labelledby="categorized-tab" hidden>
+        <div id="categorized-empty" class="empty-state">
+          <div><strong>No categorized results yet</strong>Upload both workbooks to process transactions.</div>
+        </div>
+        <div id="categorized-content" hidden>
+          <div class="toolbar">
+            <div class="toolbar-group">
+              <label class="select-all"><input id="select-all" type="checkbox"> Select All</label>
+              <button class="button" id="categorize-all" type="button">Categorize All</button>
+              <button class="button secondary" id="export-button" type="button">Export Excel</button>
+              <div id="progress-wrap" class="progress-wrap" aria-live="polite">
+                <span id="progress-label">Processing</span>
+                <div class="progress-track"><div id="progress-fill" class="progress-fill"></div></div>
+              </div>
+            </div>
+            <input id="categorized-search" class="search" type="search" placeholder="Search categorized transactions..." aria-label="Search categorized transactions">
+          </div>
+          <div class="toolbar">
+            <span class="summary" id="summary"></span>
+            <span class="hint">Green: matched · Red: not found · Yellow: manual review</span>
+          </div>
+          <div class="table-shell" id="categorized-table-shell"></div>
+        </div>
+      </section>
+      <section class="panel" id="history-panel" role="tabpanel" aria-labelledby="history-tab" hidden>
+        <div id="history-empty" class="empty-state">
+          <div><strong>No history workbook loaded</strong>Upload a categorized history workbook to view its transactions.</div>
+        </div>
+        <div id="history-content" hidden>
+          <div class="toolbar">
+            <span class="hint" id="history-sheet-label"></span>
+            <input id="history-search" class="search" type="search" placeholder="Search categorized history..." aria-label="Search categorized history">
+          </div>
+          <div class="table-shell" id="history-table-shell"></div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const state = {
+        reviewWorkbook: null,
+        reviewSheet: null,
+        reviewSheetName: "",
+        reviewRows: [],
+        originalReviewRows: [],
+        reviewHeaders: [],
+        reviewHeaderRow: 0,
+        reviewCategoryColumn: -1,
+        historyWorkbook: null,
+        historySheetName: "",
+        historyHeaders: [],
+        historyRows: [],
+        historyHeaderRow: 0,
+        historyIdentifierIndex: new Map(),
+        reviewStatus: [],
+        busy: false
+      };
+
+      const $ = function (id) { return document.getElementById(id); };
+      const reviewRequired = ["date", "description", "payee", "categorize or match", "class", "spent", "received"];
+      const historyRequired = ["date", "description", "amount", "payee", "added or matched", "rule"];
+
+      function escapeHtml(value) {
+        return String(value == null ? "" : value).replace(/[&<>"']/g, function (char) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char];
+        });
+      }
+
+      function normalizedHeader(value) {
+        return String(value == null ? "" : value).trim().toLowerCase().replace(/[\s_-]+/g, " ");
+      }
+
+      function findHeaderRow(grid, required) {
+        const scanLimit = Math.min(grid.length, 30);
+        for (let r = 0; r < scanLimit; r += 1) {
+          const headers = (grid[r] || []).map(normalizedHeader);
+          if (required.every(function (header) { return headers.indexOf(header) !== -1; })) {
+            return { row: r, headers: grid[r].map(function (v) { return v == null ? "" : String(v); }) };
+          }
+        }
+        throw new Error("Could not find a header row containing: " + required.join(", ") + ".");
+      }
+
+      function columnIndex(headers, name) {
+        const target = normalizedHeader(name);
+        return headers.findIndex(function (header) { return normalizedHeader(header) === target; });
+      }
+
+      async function readWorkbook(file) {
+        const buffer = await file.arrayBuffer();
+        return XLSX.read(buffer, { type: "array", cellDates: true, raw: true });
+      }
+
+      function sheetGrid(workbook, sheetName) {
+        return XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], {
+          header: 1, defval: "", raw: true, blankrows: true
+        });
+      }
+
+      function parseFile(workbook, required, fileDescription) {
+        if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
+          throw new Error(fileDescription + " workbook contains no sheets.");
+        }
+        let lastError;
+        for (let i = 0; i < workbook.SheetNames.length; i += 1) {
+          const name = workbook.SheetNames[i];
+          const grid = sheetGrid(workbook, name);
+          try {
+            const found = findHeaderRow(grid, required);
+            return { sheetName: name, grid: grid, headerRow: found.row, headers: found.headers };
+          } catch (error) {
+            lastError = error;
+          }
+        }
+        throw new Error(fileDescription + ": " + (lastError ? lastError.message : "required columns were not found."));
+      }
+
+      function rowsFromGrid(parsed) {
+        const headers = parsed.headers;
+        const rows = [];
+        for (let r = parsed.headerRow + 1; r < parsed.grid.length; r += 1) {
+          const values = parsed.grid[r] || [];
+          if (values.every(function (value) { return value === "" || value == null; })) continue;
+          const row = {};
+          headers.forEach(function (header, c) {
+            row[header] = values[c] == null ? "" : values[c];
+          });
+          row.__sheetRow = r;
+          rows.push(row);
+        }
+        return rows;
+      }
+
+      function cellValue(row, header) {
+        const index = columnIndex(state.reviewHeaders, header);
+        return index < 0 ? "" : row[state.reviewHeaders[index]];
+      }
+
+      function reviewField(row, header) {
+        const index = columnIndex(state.reviewHeaders, header);
+        return index < 0 ? "" : row[state.reviewHeaders[index]];
+      }
+
+      function historyField(row, header) {
+        const index = columnIndex(state.historyHeaders, header);
+        return index < 0 ? "" : row[state.historyHeaders[index]];
+      }
+
+      function stringValue(value) {
+        if (value == null) return "";
+        if (value instanceof Date) return value.toISOString().slice(0, 10);
+        return String(value).trim();
+      }
+
+      function normalizeText(value) {
+        return stringValue(value)
+          .toLowerCase()
+          .replace(/&/g, " and ")
+          .replace(/[^a-z0-9]+/g, " ")
+          .trim()
+          .replace(/\s+/g, " ");
+      }
+
+      function tokens(value) {
+        return normalizeText(value).split(" ").filter(function (token) {
+          return token.length > 1 && !/^(inc|llc|ltd|corp|co|the|payment|purchase|debit|credit)$/.test(token);
+        });
+      }
+
+      function diceSimilarity(a, b) {
+        const left = normalizeText(a).replace(/\s/g, "");
+        const right = normalizeText(b).replace(/\s/g, "");
+        if (!left || !right) return 0;
+        if (left === right) return 1;
+        if (left.length < 2 || right.length < 2) return left === right ? 1 : 0;
+        const counts = new Map();
+        for (let i = 0; i < left.length - 1; i += 1) {
+          const pair = left.slice(i, i + 2);
+          counts.set(pair, (counts.get(pair) || 0) + 1);
+        }
+        let overlap = 0;
+        for (let i = 0; i < right.length - 1; i += 1) {
+          const pair = right.slice(i, i + 2);
+          const count = counts.get(pair) || 0;
+          if (count > 0) {
+            overlap += 1;
+            counts.set(pair, count - 1);
+          }
+        }
+        return (2 * overlap) / (left.length + right.length - 2);
+      }
+
+      function tokenSimilarity(a, b) {
+        const left = Array.from(new Set(tokens(a)));
+        const right = Array.from(new Set(tokens(b)));
+        if (!left.length || !right.length) return 0;
+        const common = left.filter(function (token) { return right.indexOf(token) !== -1; }).length;
+        const containment = common / Math.min(left.length, right.length);
+        const jaccard = common / (left.length + right.length - common);
+        return Math.max(jaccard, containment * 0.82);
+      }
+
+      function textSimilarity(a, b) {
+        if (!normalizeText(a) || !normalizeText(b)) return 0;
+        return Math.max(diceSimilarity(a, b), tokenSimilarity(a, b));
+      }
+
+      function parseAmount(value) {
+        if (typeof value === "number" && Number.isFinite(value)) return value;
+        let text = stringValue(value);
+        if (!text) return null;
+        const negative = /^\s*\(.*\)\s*$/.test(text) || /^\s*-/.test(text);
+        text = text.replace(/[,$\s()]/g, "").replace(/[^0-9.-]/g, "");
+        const amount = Number(text);
+        if (!Number.isFinite(amount)) return null;
+        return negative && amount > 0 ? -amount : amount;
+      }
+
+      function reviewAmount(row) {
+        const spent = parseAmount(reviewField(row, "SPENT"));
+        const received = parseAmount(reviewField(row, "RECEIVED"));
+        if (spent != null && Math.abs(spent) > 0) return Math.abs(spent);
+        if (received != null && Math.abs(received) > 0) return Math.abs(received);
+        if (spent != null) return Math.abs(spent);
+        if (received != null) return Math.abs(received);
+        return null;
+      }
+
+      function dateValue(value) {
+        if (value instanceof Date && !Number.isNaN(value.getTime())) return value.getTime();
+        if (typeof value === "number" && value > 0) {
+          const date = XLSX.SSF.parse_date_code(value);
+          if (date) return new Date(date.y, date.m - 1, date.d).getTime();
+        }
+        const text = stringValue(value);
+        if (!text) return null;
+        const parsed = Date.parse(text);
+        return Number.isNaN(parsed) ? null : parsed;
+      }
+
+      function dateSimilarity(a, b) {
+        const first = dateValue(a);
+        const second = dateValue(b);
+        if (first == null || second == null) return null;
+        const days = Math.abs(first - second) / 86400000;
+        if (days <= 2) return 1;
+        if (days <= 7) return 0.75;
+        if (days <= 31) return 0.35;
+        if (days <= 90) return 0.1;
+        return 0;
+      }
+
+      function amountSimilarity(a, b) {
+        if (a == null || b == null) return null;
+        const first = Math.abs(a);
+        const second = Math.abs(b);
+        const tolerance = Math.max(0.02, Math.max(first, second) * 0.005);
+        return Math.abs(first - second) <= tolerance ? 1 : 0;
+      }
+
+      function extractCategory(value) {
+        let category = stringValue(value);
+        category = category.replace(/^\s*(?:added\s+to|matched\s+to|categorized\s+as|category)\s*:\s*/i, "");
+        category = category.replace(/^\s*(?:deposit|expense)\s*:\s*/i, "");
+        category = category.replace(/\s+\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\s+\(?-?\$?\d[\d,]*(?:\.\d{1,2})?\)?\s*$/i, "");
+        category = category.replace(/\s+\$-?\d[\d,]*(?:\.\d{1,2})?\s*$/i, "");
+        return category.trim();
+      }
+
+      function extractIdentifiers(value) {
+        const text = stringValue(value).toUpperCase();
+        const identifiers = new Set();
+        let match;
+        const patterns = [
+          /\bMID[\s:#-]*([A-Z0-9]{5,})\b/g,
+          /\b(?:REF(?:ERENCE)?|TRACE|AUTH(?:ORIZATION)?|TXN|TRANSACTION|ID)\s*[:#-]?\s*([A-Z0-9]{5,})\b/g
+        ];
+        patterns.forEach(function (pattern) {
+          while ((match = pattern.exec(text)) !== null) {
+            identifiers.add(match[1]);
+          }
+        });
+        return Array.from(identifiers);
+      }
+
+      function categoriesAgree(first, second) {
+        return normalizeText(extractCategory(first)) === normalizeText(extractCategory(second));
+      }
+
+      function categoryResult(review, category) {
+        if (!category) {
+          return { status: "review", reason: "A matching history record has no category to apply." };
+        }
+        const currentCategory = reviewField(review, "Categorize or match");
+        if (stringValue(currentCategory)) {
+          if (categoriesAgree(currentCategory, category)) {
+            return { status: "verified", reason: "The existing category agrees with history." };
+          }
+          return { status: "review", reason: "The existing category differs from the history category." };
+        }
+        return { status: "matched", category: category };
+      }
+
+      function resolveCategoryConsensus(rows) {
+        if (!rows.length) return { status: "unmatched", reason: "No similar history records found." };
+        const categories = rows.map(function (row) {
+          return extractCategory(historyField(row, "ADDED OR MATCHED"));
+        });
+        if (categories.some(function (category) { return !category; })) {
+          return { status: "review", reason: "A matching history record has no category to compare." };
+        }
+        const firstCategory = categories[0];
+        if (!categories.every(function (category) { return categoriesAgree(category, firstCategory); })) {
+          return { status: "review", reason: "Matching history records use different categories." };
+        }
+        return { category: firstCategory };
+      }
+
+      function findIdentifierMatch(review) {
+        const identifiers = extractIdentifiers(reviewField(review, "DESCRIPTION"));
+        if (!identifiers.length) return null;
+
+        const matchingRows = new Set();
+        identifiers.forEach(function (identifier) {
+          const records = state.historyIdentifierIndex.get(identifier) || [];
+          records.forEach(function (record) { matchingRows.add(record); });
+        });
+        if (!matchingRows.size) return null;
+
+        const consensus = resolveCategoryConsensus(Array.from(matchingRows));
+        if (consensus.status) return consensus;
+        return categoryResult(review, consensus.category);
+      }
+
+      function scoreCandidate(review, history) {
+        const description = textSimilarity(reviewField(review, "DESCRIPTION"), historyField(history, "DESCRIPTION"));
+        const reviewPayee = reviewField(review, "Payee");
+        const historyPayee = historyField(history, "Payee");
+        const payee = reviewPayee && historyPayee ? textSimilarity(reviewPayee, historyPayee) : null;
+        const amount = amountSimilarity(reviewAmount(review), parseAmount(historyField(history, "AMOUNT")));
+        const date = dateSimilarity(reviewField(review, "Date"), historyField(history, "DATE"));
+
+        let score = description * 0.72;
+        let weight = 0.72;
+        if (payee != null) { score += payee * 0.18; weight += 0.18; }
+        if (amount != null) { score += amount * 0.06; weight += 0.06; }
+        if (date != null) { score += date * 0.04; weight += 0.04; }
+        score /= weight;
+        return { history: history, score: Math.max(0, score), description: description, payee: payee, amount: amount, date: date };
+      }
+
+      function findMatch(review) {
+        const identifierMatch = findIdentifierMatch(review);
+        if (identifierMatch) return identifierMatch;
+
+        const candidates = state.historyRows.map(function (history) { return scoreCandidate(review, history); })
+          .filter(function (candidate) {
+            return candidate.description >= 0.65 ||
+              (candidate.description >= 0.5 && candidate.payee != null && candidate.payee >= 0.8);
+          })
+          .sort(function (a, b) { return b.score - a.score; });
+        if (!candidates.length) return { status: "unmatched", reason: "No similar history records found." };
+
+        const best = candidates[0];
+        const plausibleCandidates = candidates.filter(function (candidate) {
+          return candidate.description >= Math.max(0.65, best.description - 0.12);
+        });
+        const consensus = resolveCategoryConsensus(plausibleCandidates.map(function (candidate) {
+          return candidate.history;
+        }));
+        if (!consensus.status) {
+          const categoriesDiffer = plausibleCandidates.some(function (candidate) {
+            return !categoriesAgree(
+              historyField(candidate.history, "ADDED OR MATCHED"),
+              consensus.category
+            );
+          });
+          if (!categoriesDiffer) return categoryResult(review, consensus.category);
+
+          const ranked = plausibleCandidates.slice().sort(function (a, b) { return b.score - a.score; });
+          const runnerUp = ranked[1];
+          const hasUniqueSecondarySignal = best.amount === 1 ||
+            (best.date != null && best.date >= 0.75 && (!runnerUp || runnerUp.date == null || runnerUp.date < 0.75));
+          if (runnerUp && best.score - runnerUp.score >= 0.12 && hasUniqueSecondarySignal) {
+            const selectedCategory = extractCategory(historyField(best.history, "ADDED OR MATCHED"));
+            return categoryResult(review, selectedCategory);
+          }
+          return { status: "review", reason: "Similar history records use different categories." };
+        }
+        if (consensus.status === "review") return consensus;
+        return { status: "unmatched", reason: "No reliable history category found." };
+      }
+
+      function statusText(status) {
+        if (status === "matched") return "Matched";
+        if (status === "verified") return "Verified";
+        if (status === "unmatched") return "Not found";
+        if (status === "review") return "Review required";
+        return "Not processed";
+      }
+
+      function statusClass(status) {
+        return status === "matched" || status === "verified" ? "matched" : status === "unmatched" ? "unmatched" :
+          status === "review" ? "review" : "pending";
+      }
+
+      function setCategory(review, category) {
+        const header = state.reviewHeaders[state.reviewCategoryColumn];
+        review[header] = category;
+        const cellAddress = XLSX.utils.encode_cell({
+          r: review.__sheetRow,
+          c: state.reviewCategoryColumn
+        });
+        const existing = state.reviewSheet[cellAddress];
+        const cell = { t: "s", v: category };
+        if (existing && existing.s) cell.s = existing.s;
+        state.reviewSheet[cellAddress] = cell;
+      }
+
+      function updateSummary() {
+        const counts = state.reviewStatus.reduce(function (result, item) {
+          result[item] = (result[item] || 0) + 1;
+          return result;
+        }, {});
+        const processed = state.reviewStatus.filter(function (item) { return item !== "pending"; }).length;
+        $("summary").textContent = processed + " of " + state.reviewRows.length + " processed · " +
+          ((counts.matched || 0) + (counts.verified || 0)) + " categorized · " + (counts.unmatched || 0) + " not found · " +
+          (counts.review || 0) + " require review";
+      }
+
+      function formatCell(value, header) {
+        if (value instanceof Date) {
+          return { text: value.toLocaleDateString(), className: "date-cell" };
+        }
+        const name = normalizedHeader(header);
+        if ((name === "spent" || name === "received" || name === "amount") && value !== "" && value != null) {
+          const amount = parseAmount(value);
+          if (amount != null) {
+            return { text: new Intl.NumberFormat(undefined, { style: "currency", currency: "USD" }).format(amount), className: "currency" };
+          }
+        }
+        return { text: stringValue(value), className: "" };
+      }
+
+      function renderTable(container, headers, rows, type) {
+        const categorized = type === "categorized";
+        const searchId = type === "original" ? "original-search" :
+          (categorized ? "categorized-search" : "history-search");
+        const searchTerm = normalizeText($(searchId).value);
+        let html = "<table><thead><tr>";
+        if (categorized) html += '<th class="row-select" aria-label="Select row"></th>';
+        headers.forEach(function (header) { html += "<th>" + escapeHtml(header) + "</th>"; });
+        if (categorized) html += "<th>Status</th><th>Action</th>";
+        html += "</tr></thead><tbody>";
+
+        let visibleCount = 0;
+        rows.forEach(function (row, index) {
+          const searchable = headers.map(function (header) { return stringValue(row[header]); }).join(" ");
+          if (searchTerm && normalizeText(searchable).indexOf(searchTerm) === -1) return;
+          visibleCount += 1;
+          const status = categorized ? state.reviewStatus[index] : "";
+          html += '<tr class="' + (categorized ? "status-" + status : "") + '">';
+          if (categorized) {
+            html += '<td class="row-select"><input class="row-check" type="checkbox" data-index="' + index +
+              '" aria-label="Select transaction row ' + (index + 1) + '"></td>';
+          }
+          headers.forEach(function (header) {
+            const formatted = formatCell(row[header], header);
+            html += '<td class="' + formatted.className + '" title="' + escapeHtml(formatted.text) + '">' +
+              escapeHtml(formatted.text) + "</td>";
+          });
+          if (categorized) {
+            html += '<td class="status-cell"><span class="badge ' + statusClass(status) + '" title="' +
+              escapeHtml(row.__statusReason || "") + '">' + statusText(status) + "</span></td>";
+            html += '<td><button class="button small secondary categorize-one" type="button" data-index="' +
+              index + '"' + (state.busy ? " disabled" : "") + ">Categorize</button></td>";
+          }
+          html += "</tr>";
+        });
+        html += "</tbody></table>";
+        if (!visibleCount) {
+          html = '<div class="empty-state"><div><strong>No matching rows</strong>Try a different search.</div></div>';
+        }
+        container.innerHTML = html;
+      }
+
+      function renderReview() {
+        if (!state.originalReviewRows.length) return;
+        renderTable($("original-table-shell"), state.reviewHeaders, state.originalReviewRows, "original");
+      }
+
+      function renderCategorized() {
+        if (!state.reviewRows.length) return;
+        renderTable($("categorized-table-shell"), state.reviewHeaders, state.reviewRows, "categorized");
+        updateSummary();
+      }
+
+      function renderHistory() {
+        if (!state.historyRows.length) return;
+        renderTable($("history-table-shell"), state.historyHeaders, state.historyRows, "history");
+      }
+
+      function showLoadedTables() {
+        $("review-empty").hidden = true;
+        $("review-content").hidden = false;
+        $("categorized-empty").hidden = true;
+        $("categorized-content").hidden = false;
+        $("history-empty").hidden = true;
+        $("history-content").hidden = false;
+        $("review-count").textContent = " (" + state.reviewRows.length + ")";
+        $("categorized-count").textContent = " (" + state.reviewRows.length + ")";
+        $("history-count").textContent = " (" + state.historyRows.length + ")";
+        $("review-sheet-label").textContent = "Original data · Sheet: " + state.reviewSheetName;
+        $("history-sheet-label").textContent = "Sheet: " + state.historySheetName;
+        renderReview();
+        renderCategorized();
+        renderHistory();
+      }
+
+      function setBusy(busy) {
+        state.busy = busy;
+        $("categorize-all").disabled = busy;
+        $("upload-button").disabled = busy;
+        $("export-button").disabled = busy || !state.reviewRows.length;
+        $("progress-wrap").classList.toggle("visible", busy);
+        renderCategorized();
+      }
+
+      function updateProgress(done, total) {
+        const percent = total ? Math.round((done / total) * 100) : 0;
+        $("progress-label").textContent = "Processing " + done + " of " + total + " (" + percent + "%)";
+        $("progress-fill").style.width = percent + "%";
+      }
+
+      function persistRowResult(index, result) {
+        const row = state.reviewRows[index];
+        row.__statusReason = result.reason || "";
+        if (result.status === "matched") {
+          setCategory(row, result.category);
+          state.reviewStatus[index] = "matched";
+        } else {
+          state.reviewStatus[index] = result.status;
+        }
+        renderCategorized();
+      }
+
+      async function processRows(indices, showProgress) {
+        if (state.busy || !indices.length) return;
+        setBusy(true);
+        const totals = { matched: 0, verified: 0, unmatched: 0, review: 0 };
+        let processed = 0;
+        try {
+          if (showProgress) updateProgress(0, indices.length);
+          for (let i = 0; i < indices.length; i += 1) {
+            const index = indices[i];
+            const result = findMatch(state.reviewRows[index]);
+            persistRowResult(index, result);
+            totals[result.status] += 1;
+            processed += 1;
+            if (showProgress) updateProgress(processed, indices.length);
+            if (i % 4 === 3) await new Promise(function (resolve) { setTimeout(resolve, 0); });
+          }
+        } finally {
+          setBusy(false);
+          if (showProgress) {
+            $("progress-label").textContent = "Complete: " + (totals.matched + totals.verified) + " categorized · " +
+              totals.unmatched + " not found · " + totals.review + " require review";
+            $("progress-fill").style.width = "100%";
+          }
+          $("select-all").checked = false;
+        }
+      }
+
+      function prepareReviewWorkbook(workbook, parsed) {
+        const categoryColumn = columnIndex(parsed.headers, "Categorize or match");
+        if (categoryColumn < 0) throw new Error("For Review: the 'Categorize or match' column was not found.");
+        state.reviewWorkbook = workbook;
+        state.reviewSheetName = parsed.sheetName;
+        state.reviewSheet = workbook.Sheets[parsed.sheetName];
+        state.reviewHeaderRow = parsed.headerRow;
+        state.reviewHeaders = parsed.headers;
+        state.reviewCategoryColumn = categoryColumn;
+        state.reviewRows = rowsFromGrid(parsed);
+        state.originalReviewRows = state.reviewRows.map(function (row) {
+          return Object.assign({}, row);
+        });
+        state.reviewStatus = state.reviewRows.map(function () { return "pending"; });
+      }
+
+      function prepareHistoryWorkbook(workbook, parsed) {
+        state.historyWorkbook = workbook;
+        state.historySheetName = parsed.sheetName;
+        state.historyHeaderRow = parsed.headerRow;
+        state.historyHeaders = parsed.headers;
+        state.historyRows = rowsFromGrid(parsed);
+        state.historyIdentifierIndex = new Map();
+        state.historyRows.forEach(function (row) {
+          extractIdentifiers(historyField(row, "DESCRIPTION")).forEach(function (identifier) {
+            if (!state.historyIdentifierIndex.has(identifier)) {
+              state.historyIdentifierIndex.set(identifier, []);
+            }
+            state.historyIdentifierIndex.get(identifier).push(row);
+          });
+        });
+      }
+
+      async function uploadAndProcess() {
+        if (state.busy) return;
+        const reviewFile = $("review-file").files[0];
+        const historyFile = $("history-file").files[0];
+        const message = $("upload-message");
+        message.className = "message";
+        message.textContent = "";
+        if (!reviewFile || !historyFile) {
+          message.classList.add("error");
+          message.textContent = "Select both the For Review and Categorized History workbooks.";
+          return;
+        }
+        if (typeof XLSX === "undefined") {
+          message.classList.add("error");
+          message.textContent = "SheetJS could not be loaded. Check your internet connection and reload this page.";
+          return;
+        }
+        $("upload-button").disabled = true;
+        message.textContent = "Reading workbooks...";
+        try {
+          const workbooks = await Promise.all([readWorkbook(reviewFile), readWorkbook(historyFile)]);
+          const parsedReview = parseFile(workbooks[0], reviewRequired, "For Review");
+          const parsedHistory = parseFile(workbooks[1], historyRequired, "Categorized History");
+          prepareReviewWorkbook(workbooks[0], parsedReview);
+          prepareHistoryWorkbook(workbooks[1], parsedHistory);
+          if (!state.reviewRows.length) throw new Error("For Review sheet does not contain any transactions.");
+          if (!state.historyRows.length) throw new Error("Categorized History sheet does not contain any transactions.");
+          showLoadedTables();
+          message.textContent = "Loaded " + reviewFile.name + " and " + historyFile.name + ". Processing matches...";
+          await processRows(state.reviewRows.map(function (_, index) { return index; }), true);
+          message.textContent = "Workbooks loaded and processed successfully.";
+        } catch (error) {
+          message.classList.add("error");
+          message.textContent = error && error.message ? error.message : "Unable to process the selected workbooks.";
+        } finally {
+          $("upload-button").disabled = state.busy;
+        }
+      }
+
+      function setActiveTab(tab) {
+        ["review", "categorized", "history"].forEach(function (name) {
+          const active = name === tab;
+          $(name + "-tab").classList.toggle("active", active);
+          $(name + "-tab").setAttribute("aria-selected", String(active));
+          $(name + "-panel").hidden = !active;
+        });
+      }
+
+      function exportWorkbook() {
+        if (!state.reviewWorkbook || !state.reviewRows.length) return;
+        state.reviewRows.forEach(function (row) {
+          const category = row[state.reviewHeaders[state.reviewCategoryColumn]];
+          if (category != null && category !== "") setCategory(row, String(category));
+        });
+        const output = XLSX.write(state.reviewWorkbook, { bookType: "xlsx", type: "array" });
+        const blob = new Blob([output], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = "categorized-for-review.xlsx";
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      $("review-file").addEventListener("change", function () {
+        $("review-file-name").textContent = this.files[0] ? this.files[0].name : "No file selected";
+      });
+      $("history-file").addEventListener("change", function () {
+        $("history-file-name").textContent = this.files[0] ? this.files[0].name : "No file selected";
+      });
+      $("upload-button").addEventListener("click", uploadAndProcess);
+      $("review-tab").addEventListener("click", function () { setActiveTab("review"); });
+      $("categorized-tab").addEventListener("click", function () { setActiveTab("categorized"); });
+      $("history-tab").addEventListener("click", function () { setActiveTab("history"); });
+      $("original-search").addEventListener("input", renderReview);
+      $("categorized-search").addEventListener("input", renderCategorized);
+      $("history-search").addEventListener("input", renderHistory);
+      $("categorize-all").addEventListener("click", function () {
+        processRows(state.reviewRows.map(function (_, index) { return index; }), true);
+      });
+      $("select-all").addEventListener("change", function () {
+        $("categorized-table-shell").querySelectorAll(".row-check").forEach(function (checkbox) {
+          checkbox.checked = $("select-all").checked;
+        });
+      });
+      $("categorized-table-shell").addEventListener("change", function (event) {
+        if (!event.target.classList.contains("row-check")) return;
+        const boxes = Array.from($("categorized-table-shell").querySelectorAll(".row-check"));
+        $("select-all").checked = boxes.length > 0 && boxes.every(function (checkbox) { return checkbox.checked; });
+      });
+      $("categorized-table-shell").addEventListener("click", function (event) {
+        const button = event.target.closest(".categorize-one");
+        if (!button || state.busy) return;
+        const index = Number(button.dataset.index);
+        persistRowResult(index, findMatch(state.reviewRows[index]));
+      });
+      $("export-button").addEventListener("click", exportWorkbook);
+    }());
+  </script>
+</body>
+</html>
